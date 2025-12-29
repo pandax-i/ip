@@ -1,0 +1,845 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>NET.CITIZEN | 网络公民终端</title>
+    <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+    <style>
+        :root {
+            --bg-color: #050505;
+            --panel-bg: #0a0f14;
+            --primary: #00ff41;
+            /* 黑客绿 */
+            --secondary: #00f3ff;
+            /* 赛博蓝 */
+            --alert: #ff0055;
+            /* 警告红 */
+            --warn: #ffcc00;
+            /* 警示黄 */
+            --text-main: #e0e0e0;
+            --font-stack: 'Courier New', 'Microsoft YaHei', 'PingFang SC', monospace;
+        }
+
+        * {
+            box-sizing: border-box;
+            margin: 0;
+            padding: 0;
+        }
+
+        body {
+            background-color: var(--bg-color);
+            color: var(--text-main);
+            font-family: var(--font-stack);
+            height: 100vh;
+            overflow: hidden;
+            display: flex;
+            flex-direction: column;
+            user-select: none;
+        }
+
+        /* Header */
+        header {
+            padding: 10px 15px;
+            border-bottom: 2px solid var(--primary);
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            background: rgba(0, 255, 65, 0.05);
+            flex-shrink: 0;
+            height: 50px;
+        }
+
+        .logo {
+            font-size: 1rem;
+            font-weight: bold;
+            text-shadow: 0 0 5px var(--primary);
+            white-space: nowrap;
+        }
+
+        .header-right {
+            display: flex;
+            gap: 10px;
+            align-items: center;
+        }
+
+        .status {
+            font-size: 0.7rem;
+            color: var(--primary);
+            animation: blink 2s infinite;
+            white-space: nowrap;
+        }
+
+        .lang-btn {
+            background: transparent;
+            border: 1px solid var(--secondary);
+            color: var(--secondary);
+            padding: 4px 8px;
+            cursor: pointer;
+            font-family: var(--font-stack);
+            font-size: 0.7rem;
+            transition: all 0.3s;
+        }
+
+        .lang-btn:hover {
+            background: var(--secondary);
+            color: #000;
+        }
+
+        /* === 桌面端布局 === */
+        .dashboard {
+            display: grid;
+            grid-template-columns: 350px 1fr 300px;
+            grid-template-rows: 2fr 1fr;
+            gap: 10px;
+            padding: 10px;
+            height: calc(100vh - 50px);
+            overflow: hidden;
+        }
+
+        .panel {
+            background: var(--panel-bg);
+            border: 1px solid #333;
+            border-radius: 4px;
+            position: relative;
+            padding: 15px;
+            overflow: hidden;
+            display: flex;
+            flex-direction: column;
+        }
+
+        .panel::before {
+            content: '';
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 2px;
+            background: linear-gradient(90deg, transparent, var(--secondary), transparent);
+        }
+
+        .panel-title {
+            font-size: 0.9rem;
+            color: var(--secondary);
+            margin-bottom: 10px;
+            text-transform: uppercase;
+            letter-spacing: 1px;
+            border-bottom: 1px dashed #333;
+            padding-bottom: 5px;
+            flex-shrink: 0;
+        }
+
+        .passport-section {
+            grid-column: 1 / 2;
+            grid-row: 1 / 2;
+        }
+
+        .map-section {
+            grid-column: 2 / 3;
+            grid-row: 1 / 3;
+            position: relative;
+        }
+
+        .monitor-section {
+            grid-column: 3 / 4;
+            grid-row: 1 / 2;
+        }
+
+        .rank-section {
+            grid-column: 1 / 2;
+            grid-row: 2 / 3;
+        }
+
+        .log-section {
+            grid-column: 3 / 4;
+            grid-row: 2 / 3;
+        }
+
+        .passport-card {
+            border: 2px solid var(--text-main);
+            padding: 15px;
+            margin-top: 5px;
+            background: url('data:image/svg+xml;utf8,<svg xmlns="http://www.w3.org/2000/svg" width="100" height="100" opacity="0.05"><text x="10" y="50" font-size="20">CONFIDENTIAL</text></svg>');
+            flex-grow: 1;
+            display: flex;
+            flex-direction: column;
+        }
+
+        .data-row {
+            margin-bottom: 6px;
+            font-size: 0.85rem;
+            border-bottom: 1px solid #1a1a1a;
+            padding-bottom: 2px;
+            display: flex;
+            justify-content: space-between;
+        }
+
+        .label {
+            color: #888;
+            font-size: 0.7rem;
+        }
+
+        .value {
+            color: var(--primary);
+            font-weight: bold;
+            text-align: right;
+            max-width: 65%;
+            word-break: break-all;
+        }
+
+        .stamp {
+            margin-top: auto;
+            align-self: center;
+            border: 3px double var(--primary);
+            color: var(--primary);
+            padding: 5px 15px;
+            transform: rotate(-5deg);
+            font-weight: bold;
+            font-size: 1.2rem;
+            text-transform: uppercase;
+            text-shadow: 0 0 3px var(--primary);
+            margin-bottom: 15px;
+        }
+
+        .stamp.alert {
+            border-color: var(--alert);
+            color: var(--alert);
+            text-shadow: 0 0 3px var(--alert);
+        }
+
+        .footer-credit {
+            font-size: 0.6rem;
+            color: #555;
+            margin-top: 5px;
+            text-align: center;
+        }
+
+        #map {
+            width: 100%;
+            height: 100%;
+            filter: grayscale(100%) invert(100%) contrast(1.2);
+        }
+
+        .map-overlay {
+            position: absolute;
+            top: 10px;
+            right: 10px;
+            z-index: 999;
+            background: rgba(0, 0, 0, 0.8);
+            padding: 5px 10px;
+            border: 1px solid var(--primary);
+            font-size: 0.7rem;
+            pointer-events: none;
+        }
+
+        .monitor-list {
+            list-style: none;
+            font-size: 0.8rem;
+            flex-grow: 1;
+            display: flex;
+            flex-direction: column;
+            justify-content: space-evenly;
+        }
+
+        .monitor-item {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            border-bottom: 1px solid #222;
+            padding: 6px 0;
+        }
+
+        .latency-box {
+            font-family: monospace;
+            display: flex;
+            align-items: center;
+        }
+
+        .status-dot {
+            width: 8px;
+            height: 8px;
+            border-radius: 50%;
+            background: #333;
+            margin-left: 8px;
+        }
+
+        .status-dot.green {
+            background: var(--primary);
+            box-shadow: 0 0 5px var(--primary);
+        }
+
+        .status-dot.red {
+            background: var(--alert);
+            box-shadow: 0 0 5px var(--alert);
+        }
+
+        .status-dot.yellow {
+            background: var(--warn);
+        }
+
+        /* 🆕 新增：检测按钮样式 */
+        .retest-btn {
+            width: 100%;
+            margin-top: 10px;
+            background: rgba(0, 255, 65, 0.1);
+            border: 1px solid var(--primary);
+            color: var(--primary);
+            padding: 8px;
+            cursor: pointer;
+            font-family: var(--font-stack);
+            font-size: 0.8rem;
+            transition: all 0.2s;
+            text-transform: uppercase;
+        }
+
+        .retest-btn:hover {
+            background: var(--primary);
+            color: #000;
+        }
+
+        .retest-btn:active {
+            transform: scale(0.98);
+        }
+
+        .rank-list li {
+            display: flex;
+            justify-content: space-between;
+            padding: 5px 0;
+            font-size: 0.8rem;
+        }
+
+        .progress-bar {
+            height: 4px;
+            background: #333;
+            width: 100%;
+            margin: 2px 0 8px 0;
+        }
+
+        .progress-fill {
+            height: 100%;
+            background: var(--secondary);
+            transition: width 1s;
+        }
+
+        .log-section {
+            font-size: 0.7rem;
+            color: #666;
+            overflow-y: auto;
+            font-family: monospace;
+        }
+
+        .log-entry {
+            margin-bottom: 4px;
+            border-left: 2px solid #333;
+            padding-left: 5px;
+            word-wrap: break-word;
+        }
+
+        .log-time {
+            color: var(--secondary);
+            margin-right: 5px;
+        }
+
+        ::-webkit-scrollbar {
+            width: 4px;
+        }
+
+        ::-webkit-scrollbar-track {
+            background: #000;
+        }
+
+        ::-webkit-scrollbar-thumb {
+            background: #333;
+        }
+
+        @keyframes blink {
+            0% {
+                opacity: 1;
+            }
+
+            50% {
+                opacity: 0.3;
+            }
+
+            100% {
+                opacity: 1;
+            }
+        }
+
+        @media (max-width: 900px) {
+            body {
+                height: auto;
+                overflow-y: auto;
+            }
+
+            .dashboard {
+                display: flex;
+                flex-direction: column;
+                height: auto;
+                overflow: visible;
+                padding-bottom: 20px;
+            }
+
+            .panel {
+                min-height: auto;
+                margin-bottom: 5px;
+            }
+
+            .map-section {
+                height: 300px;
+                order: 2;
+            }
+
+            .passport-section {
+                order: 1;
+                height: auto;
+            }
+
+            .passport-card {
+                min-height: 280px;
+            }
+
+            .monitor-section {
+                order: 3;
+                height: 260px;
+                /* 增加高度以容纳按钮 */
+            }
+
+            .rank-section {
+                order: 4;
+                height: auto;
+            }
+
+            .log-section {
+                order: 5;
+                height: 200px;
+            }
+        }
+    </style>
+</head>
+
+<body>
+
+    <header>
+        <div class="logo">NET.CITIZEN_V5.2</div>
+        <div class="header-right">
+            <button class="lang-btn" onclick="toggleLanguage()">[ EN / CN ]</button>
+            <div class="status" data-i18n="sys_online">● 在线</div>
+        </div>
+    </header>
+
+    <div class="dashboard">
+        <div class="panel passport-section">
+            <div class="panel-title" data-i18n="identity_title">/// 身份核验</div>
+            <div id="loading-text" data-i18n="scanning">正在扫描网络指纹...</div>
+            <div id="passport-content" style="display:none; flex-direction:column; height:100%;">
+                <div class="passport-card">
+                    <div class="data-row">
+                        <span class="label" data-i18n="lbl_ip">公网 IP</span>
+                        <span class="value" id="ip-val">---</span>
+                    </div>
+                    <div class="data-row">
+                        <span class="label" data-i18n="lbl_country">归属地</span>
+                        <span class="value" id="country-val">---</span> <span id="flag-val"></span>
+                    </div>
+                    <div class="data-row">
+                        <span class="label" data-i18n="lbl_isp">运营商</span>
+                        <span class="value" id="asn-val">---</span>
+                    </div>
+                    <div class="data-row">
+                        <span class="label" data-i18n="lbl_dns">DNS</span>
+                        <span class="value" id="dns-val" style="color:#888">...</span>
+                    </div>
+                    <div class="data-row" id="webrtc-row" style="display:none">
+                        <span class="label" data-i18n="lbl_webrtc">WebRTC</span>
+                        <span class="value" id="webrtc-val" style="color:#555">...</span>
+                    </div>
+
+                    <div id="stamp-box" class="stamp" data-i18n="verifying">验证中...</div>
+
+                    <p class="footer-credit" data-i18n="footer_credit">* Data via IPinfo Lite</p>
+                </div>
+            </div>
+        </div>
+
+        <div class="panel map-section">
+            <div class="panel-title" data-i18n="map_title">/// 全球连接态势</div>
+            <div id="map"></div>
+            <div class="map-overlay">
+                <span data-i18n="active_nodes">Nodes</span>: <span style="color:var(--primary)">14,203</span>
+            </div>
+        </div>
+
+        <div class="panel monitor-section">
+            <div class="panel-title" data-i18n="monitor_title">/// 实时链路监控</div>
+            <ul class="monitor-list">
+                <li class="monitor-item">
+                    <span class="node-name">[CN] BAIDU</span>
+                    <span class="latency-box">
+                        <span id="ping-cn">...</span> <span class="status-dot" id="dot-cn"></span>
+                    </span>
+                </li>
+                <li class="monitor-item">
+                    <span class="node-name">[US] GOOGLE</span>
+                    <span class="latency-box">
+                        <span id="ping-us">...</span> <span class="status-dot" id="dot-us"></span>
+                    </span>
+                </li>
+                <li class="monitor-item">
+                    <span class="node-name">[CDN] CLOUDFLARE</span>
+                    <span class="latency-box">
+                        <span id="ping-cdn">...</span> <span class="status-dot" id="dot-cdn"></span>
+                    </span>
+                </li>
+                <li class="monitor-item">
+                    <span class="node-name">[HUB] GITHUB</span>
+                    <span class="latency-box">
+                        <span id="ping-hub">...</span> <span class="status-dot" id="dot-hub"></span>
+                    </span>
+                </li>
+            </ul>
+            <button class="retest-btn" onclick="runMonitor()" data-i18n="btn_retest">[ 重新检测链路 ]</button>
+        </div>
+
+        <div class="panel rank-section">
+            <div class="panel-title" data-i18n="rank_title">/// 运营商延迟榜</div>
+            <ul class="rank-list" id="rank-list">
+                <li>
+                    <span>Google Fiber</span> <span style="color:var(--primary)">12ms</span>
+                </li>
+                <div class="progress-bar">
+                    <div class="progress-fill" style="width: 90%"></div>
+                </div>
+
+                <li>
+                    <span>China Telecom</span> <span style="color:#e0e0e0">45ms</span>
+                </li>
+                <div class="progress-bar">
+                    <div class="progress-fill" style="width: 60%; background: #555;"></div>
+                </div>
+
+                <li>
+                    <span>Comcast</span> <span style="color:#e0e0e0">58ms</span>
+                </li>
+                <div class="progress-bar">
+                    <div class="progress-fill" style="width: 50%; background: #555;"></div>
+                </div>
+            </ul>
+            <div style="margin-top:10px; font-size: 0.8rem; border-top: 1px solid #333; padding-top:5px;">
+                <span data-i18n="your_isp">你的运营商</span>: <span id="my-isp-rank"
+                    style="color:var(--secondary)">...</span>
+            </div>
+        </div>
+
+        <div class="panel log-section" id="sys-log">
+            <div class="log-entry"><span class="log-time">00:00:00</span> <span data-i18n="log_init">系统初始化...</span>
+            </div>
+            <div class="log-entry" style="color:var(--warn)">> CLICK ANYWHERE TO ENABLE AUDIO</div>
+        </div>
+    </div>
+
+    <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+    <script>
+        // ================= CONFIG =================
+        const IPINFO_TOKEN = '3fd5a80b5a32a0';
+
+        // ================= 语言配置 =================
+        let currentLang = 'zh';
+
+        const i18n = {
+            zh: {
+                sys_online: "● 在线",
+                identity_title: "/// 身份核验",
+                scanning: "扫描指纹...",
+                lbl_ip: "公网 IP",
+                lbl_country: "归属地",
+                lbl_isp: "运营商",
+                lbl_dns: "DNS",
+                lbl_webrtc: "WebRTC",
+                verifying: "验证中...",
+                stamp_human: "人类身份确认",
+                stamp_bot: "检测到机器/代理",
+                footer_credit: "* Data via IPinfo Lite",
+                map_title: "/// 全球连接态势",
+                active_nodes: "活跃节点",
+                monitor_title: "/// 实时链路监控",
+                rank_title: "/// 延迟榜",
+                your_isp: "你的运营商",
+                btn_retest: "[ 重新检测链路 ]",
+                log_init: "系统初始化...",
+                log_audio: "音频已挂载",
+                log_connect: "连接卫星...",
+                log_req: "获取身份...",
+                log_warn: "⚠️ 检测到非住宅IP",
+                log_ok: "✓ 住宅宽带",
+                log_err: "❌ 获取失败",
+                log_ping_start: "执行主动链路测试...",
+                log_webrtc: "NAT穿透...",
+                log_dns: "分析DNS...",
+                dns_leak: "⚠️ DNS泄露风险",
+                dns_safe: "✓ DNS一致"
+            },
+            en: {
+                sys_online: "● ONLINE",
+                identity_title: "/// IDENTITY",
+                scanning: "SCANNING...",
+                lbl_ip: "PUBLIC IP",
+                lbl_country: "ORIGIN",
+                lbl_isp: "ISP / ORG",
+                lbl_dns: "DNS",
+                lbl_webrtc: "WebRTC",
+                verifying: "VERIFYING...",
+                stamp_human: "HUMAN",
+                stamp_bot: "BOT/PROXY",
+                footer_credit: "* Data via IPinfo Lite",
+                map_title: "/// GLOBAL MAP",
+                active_nodes: "NODES",
+                monitor_title: "/// LINK MONITOR",
+                rank_title: "/// LEADERBOARD",
+                your_isp: "YOUR ISP",
+                btn_retest: "[ RE-SCAN NETWORK ]",
+                log_init: "INIT...",
+                log_audio: "AUDIO MOUNTED",
+                log_connect: "CONNECTING...",
+                log_req: "REQUESTING...",
+                log_warn: "⚠️ NON-RESIDENTIAL",
+                log_ok: "✓ RESIDENTIAL",
+                log_err: "❌ ERROR",
+                log_ping_start: "INITIATING ACTIVE PING...",
+                log_webrtc: "NAT TRAVERSAL...",
+                log_dns: "DNS CHECK...",
+                dns_leak: "⚠️ DNS LEAK",
+                dns_safe: "✓ DNS MATCH"
+            }
+        };
+
+        const audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+
+        function playTone(freq, type, duration) {
+            if (audioCtx.state === 'suspended') return;
+            const osc = audioCtx.createOscillator();
+            const gain = audioCtx.createGain();
+            osc.type = type;
+            osc.frequency.setValueAtTime(freq, audioCtx.currentTime);
+            gain.gain.setValueAtTime(0.05, audioCtx.currentTime);
+            gain.gain.exponentialRampToValueAtTime(0.001, audioCtx.currentTime + duration);
+            osc.connect(gain);
+            gain.connect(audioCtx.destination);
+            osc.start();
+            osc.stop(audioCtx.currentTime + duration);
+        }
+
+        const SFX = {
+            boot: () => { playTone(150, 'square', 0.1); setTimeout(() => playTone(300, 'square', 0.1), 100); },
+            click: () => playTone(800, 'sine', 0.05),
+            ping: () => playTone(1200, 'triangle', 0.05),
+            alert: () => { playTone(150, 'sawtooth', 0.3); setTimeout(() => playTone(100, 'sawtooth', 0.3), 150); },
+            scan: () => { for (let i = 0; i < 5; i++) setTimeout(() => playTone(2000 + Math.random() * 1000, 'square', 0.02), i * 50); }
+        };
+
+        window.addEventListener('click', () => {
+            if (audioCtx.state === 'suspended') {
+                audioCtx.resume().then(() => { addLog('log_audio'); SFX.boot(); });
+            }
+        }, { once: true });
+
+        function toggleLanguage() {
+            SFX.click();
+            currentLang = currentLang === 'zh' ? 'en' : 'zh';
+            renderLanguage();
+        }
+
+        function renderLanguage() {
+            document.querySelectorAll('[data-i18n]').forEach(el => {
+                const key = el.getAttribute('data-i18n');
+                if (i18n[currentLang][key]) {
+                    el.innerText = i18n[currentLang][key];
+                }
+            });
+            checkStampLanguage();
+        }
+
+        let currentStampStatus = 'verifying';
+        function checkStampLanguage() {
+            const stamp = document.getElementById('stamp-box');
+            if (currentStampStatus === 'human') {
+                stamp.innerText = i18n[currentLang].stamp_human;
+            } else if (currentStampStatus === 'bot') {
+                stamp.innerText = i18n[currentLang].stamp_bot;
+            } else {
+                stamp.innerText = i18n[currentLang].verifying;
+            }
+        }
+
+        const logBox = document.getElementById('sys-log');
+        function addLog(msgKey, rawMsg = null) {
+            let text = rawMsg ? rawMsg : (i18n[currentLang][msgKey] || msgKey);
+            const time = new Date().toLocaleTimeString();
+            const div = document.createElement('div');
+            div.className = 'log-entry';
+            div.innerHTML = `<span class="log-time">${time}</span> ${text}`;
+            logBox.prepend(div);
+        }
+
+        const map = L.map('map', { zoomControl: false }).setView([20, 0], 2);
+        L.tileLayer('https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png', {
+            attribution: '&copy; CARTO', subdomains: 'abcd', maxZoom: 19
+        }).addTo(map);
+
+        function detectWebRTC(publicIp) {
+            addLog('log_webrtc');
+            document.getElementById('webrtc-row').style.display = 'flex';
+            const el = document.getElementById('webrtc-val');
+            const pc = new RTCPeerConnection({ iceServers: [{ urls: 'stun:stun.l.google.com:19302' }] });
+            pc.createDataChannel('');
+            pc.createOffer().then(o => pc.setLocalDescription(o));
+            let foundLeak = false;
+            setTimeout(() => {
+                if (!foundLeak) { el.innerText = "🔒 SAFE"; el.style.color = "var(--primary)"; }
+            }, 3000);
+            pc.onicecandidate = (ice) => {
+                if (ice && ice.candidate && ice.candidate.candidate) {
+                    const match = ice.candidate.candidate.match(/([0-9]{1,3}(\.[0-9]{1,3}){3})/);
+                    if (match) {
+                        const detectedIP = match[1];
+                        if (!detectedIP.startsWith('192.168') && !detectedIP.startsWith('10.') && !detectedIP.startsWith('172.')) {
+                            foundLeak = true;
+                            if (detectedIP !== publicIp) {
+                                el.innerText = "⚠️ " + detectedIP; el.style.color = "var(--warn)"; SFX.alert(); addLog('ALERT', `LEAK: ${detectedIP}`);
+                            } else { el.innerText = detectedIP; }
+                        }
+                    }
+                }
+            };
+        }
+
+        async function checkDNS(userCountryCode) {
+            addLog('log_dns');
+            const dnsEl = document.getElementById('dns-val');
+            try {
+                const res = await fetch('https://edns.ip-api.com/json');
+                const data = await res.json();
+                if (data.dns && data.dns.ip) {
+                    const dnsGeo = data.dns.geo || "UNK";
+                    dnsEl.innerText = `${data.dns.ip} (${dnsGeo})`;
+                    if (userCountryCode && dnsGeo !== "UNK" && !userCountryCode.includes(dnsGeo) && !dnsGeo.includes(userCountryCode)) {
+                        dnsEl.style.color = "var(--warn)"; addLog('dns_leak');
+                    } else {
+                        dnsEl.style.color = "var(--primary)"; addLog('dns_safe');
+                    }
+                } else { dnsEl.innerText = "UNKNOWN"; }
+            } catch (e) { dnsEl.innerText = "FAILED"; }
+        }
+
+        async function initIdentity() {
+            addLog('log_connect'); addLog('log_req'); SFX.scan();
+            const url = `https://ipinfo.io/json?token=${IPINFO_TOKEN}`;
+            try {
+                const response = await fetch(url);
+                const data = await response.json();
+
+                document.getElementById('loading-text').style.display = 'none';
+                document.getElementById('passport-content').style.display = 'flex';
+
+                document.getElementById('ip-val').innerText = data.ip;
+                document.getElementById('country-val').innerText = data.country;
+                document.getElementById('asn-val').innerText = data.org;
+
+                if (data.loc) {
+                    const [lat, lon] = data.loc.split(',');
+                    map.setView([lat, lon], 10);
+                    L.marker([lat, lon]).addTo(map).bindPopup(`IP: ${data.ip}`).openPopup();
+                    simulateOtherUsers([lat, lon]);
+                }
+
+                const orgUpper = data.org.toUpperCase();
+
+                const botKeywords = [
+                    'CLOUD', 'HOSTING', 'DATA CENTER', 'DATACENTER', 'DATA-CENTER',
+                    'SERVER', 'VPS', 'VIRTUAL', 'DEDICATED', 'SOLUTIONS', 'NETWORKS',
+                    'ALIBABA', 'ALICLOUD', 'AMAZON', 'AWS', 'TENCENT',
+                    'GOOGLE', 'GOOGLE-CLOUD', 'MICROSOFT', 'AZURE', 'ORACLE', 'HUAWEI',
+                    'HETZNER', 'OVH', 'DIGITALOCEAN', 'LINODE', 'AKAMAI', 'VULTR', 'CHOOPA',
+                    'M247', 'LEASEWEB', 'ZENLAYER', 'QUADRANET', 'COGENT', 'KRYPT',
+                    'SHARKTECH', 'RACKNERD', 'CONTABO', 'MULTACOM'
+                ];
+
+                const isBot = botKeywords.some(keyword => orgUpper.includes(keyword));
+
+                const stamp = document.getElementById('stamp-box');
+                if (isBot) {
+                    currentStampStatus = 'bot'; stamp.classList.add('alert'); addLog('log_warn');
+                } else {
+                    currentStampStatus = 'human'; stamp.classList.remove('alert'); addLog('log_ok');
+                }
+                checkStampLanguage();
+
+                document.getElementById('my-isp-rank').innerText = data.org.split(' ').slice(1).join(' ');
+
+                detectWebRTC(data.ip);
+                checkDNS(data.country);
+
+            } catch (error) {
+                console.error(error);
+                document.getElementById('loading-text').innerText = "FAILED";
+                addLog('log_err'); SFX.alert();
+            }
+        }
+
+        function simulateOtherUsers(userLoc) {
+            for (let i = 0; i < 50; i++) {
+                const lat = (Math.random() * 160) - 80;
+                const lon = (Math.random() * 360) - 180;
+                L.circleMarker([lat, lon], { radius: 2, color: '#00f3ff', fillOpacity: 0.5 }).addTo(map);
+            }
+        }
+
+        function checkLatency(id, url, dotId) {
+            const start = Date.now();
+            const img = new Image();
+            const finish = (isTimeout) => {
+                const duration = Date.now() - start;
+                const el = document.getElementById(id);
+                const dot = document.getElementById(dotId);
+                if (isTimeout) {
+                    el.innerText = "TIMEOUT"; el.style.color = "var(--alert)"; dot.className = "status-dot red";
+                } else {
+                    el.innerText = duration + "ms"; el.style.color = duration < 200 ? "var(--primary)" : "var(--warn)"; dot.className = "status-dot green";
+                    if (audioCtx.state === 'running') SFX.ping();
+                }
+            };
+            img.onload = () => finish(false);
+            img.onerror = () => finish(true);
+            img.src = url + '?t=' + start;
+            setTimeout(() => finish(true), 3000);
+        }
+
+        function runMonitor() {
+            if (audioCtx.state === 'suspended') { audioCtx.resume(); } // 按钮点击时也尝试激活音频
+            SFX.click();
+            addLog('log_ping_start');
+
+            // 重置 UI 状态
+            ['cn', 'us', 'cdn', 'hub'].forEach(key => {
+                document.getElementById(`ping-${key}`).innerText = '...';
+                document.getElementById(`ping-${key}`).style.color = 'var(--text-main)';
+                document.getElementById(`dot-${key}`).className = 'status-dot';
+            });
+
+            checkLatency('ping-cn', 'https://www.baidu.com/favicon.ico', 'dot-cn');
+            checkLatency('ping-us', 'https://www.google.com/favicon.ico', 'dot-us');
+            checkLatency('ping-cdn', 'https://www.cloudflare.com/favicon.ico', 'dot-cdn');
+            checkLatency('ping-hub', 'https://github.com/favicon.ico', 'dot-hub');
+        }
+
+        window.onload = () => {
+            renderLanguage();
+            initIdentity();
+            setTimeout(runMonitor, 1500); // 开机后自动跑一次，之后手动
+            // 移除了 setInterval
+        };
+    </script>
+</body>
+
+</html>
