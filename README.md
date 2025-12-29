@@ -11,6 +11,8 @@
 
 ### 简介
 **NET.CITIZEN（网络公民终端）** 是一款赛博朋克风格的网页版网络环境检测工具。它通过沉浸式的科幻界面，帮助用户实时可视化数字足迹并评估网络安全风险。
+### 🟢 实时演示
+**👉 [Live Demo: https://ip.shanku.lol/](https://ip.shanku.lol/)**
 
 ### ✨ 主要功能
 - **身份与风险核验**：自动检测公网IP、运营商、ASN信息，并智能判定当前网络环境是真人住宅IP还是代理/机器人节点。
@@ -40,6 +42,8 @@
 
 ### Introduction
 **NET.CITIZEN** is a Cyberpunk-style network environment detection dashboard. It allows users to visualize their digital footprint and assess network security risks in real-time through an immersive, sci-fi interface.
+### 🟢 Live Demo
+**👉 [Live Demo: https://ip.shanku.lol/](https://ip.shanku.lol/)**
 
 ### ✨ Features
 - **Identity & Risk Analysis**: Automatically detects IP address, ISP, ASN, and determines if the current connection is residential or a proxy/bot.
